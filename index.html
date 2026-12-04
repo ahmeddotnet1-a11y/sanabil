@@ -48,10 +48,23 @@ nav button span{display:block;font-size:19px}nav button.on{color:var(--pri);font
 const $=s=>document.getElementById(s);
 const E=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let D={items:[],parties:[],tx:[],n:1,cur:'',shop:'سنابل',appVersion:1};
-try{const s=localStorage.getItem('mpos1');if(s)D=Object.assign(D,JSON.parse(s))}catch(e){}
+const IDB={db:null,
+open(){return new Promise((res,rej)=>{if(!window.indexedDB)return rej(new Error('noidb'));const r=indexedDB.open('sanabil',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error('blocked'))})},
+get(k){return new Promise((res,rej)=>{const q=this.db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})},
+set(k,v){return new Promise((res,rej)=>{const tx=this.db.transaction('kv','readwrite');tx.objectStore('kv').put(v,k);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error)})}};
+async function loadAll(){
+let s=null;
+try{IDB.db=await IDB.open();s=await IDB.get('mpos1');
+if(s==null){const old=localStorage.getItem('mpos1');if(old){await IDB.set('mpos1',old);s=old}}}
+catch(e){IDB.db=null;try{s=localStorage.getItem('mpos1')}catch(_){}}
+try{if(s)D=Object.assign(D,JSON.parse(s))}catch(e){}
 D.borrowings=Array.isArray(D.borrowings)?D.borrowings:[];
 D.staffAdvances=Array.isArray(D.staffAdvances)?D.staffAdvances:[];
-const sv=()=>{try{localStorage.setItem('mpos1',JSON.stringify(D))}catch(e){toast('تعذر حفظ البيانات! نزّل نسخة احتياطية الآن')}};
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+}
+D.borrowings=Array.isArray(D.borrowings)?D.borrowings:[];
+D.staffAdvances=Array.isArray(D.staffAdvances)?D.staffAdvances:[];
+const sv=()=>{const j=JSON.stringify(D),er=()=>toast('تعذر حفظ البيانات! نزّل نسخة احتياطية الآن');if(IDB.db){IDB.set('mpos1',j).catch(er)}else{try{localStorage.setItem('mpos1',j)}catch(e){er()}}};
 const nid=()=>D.n++,nno=()=>D.no=(D.no||0)+1,R=n=>Math.round((+n||0)*100)/100;
 const M=n=>(Math.round(n*100)/100).toLocaleString('en-US')+(D.cur?' '+E(D.cur):'');
 const td=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -394,6 +407,6 @@ function rsFile(file){
  };
  reader.onerror=()=>toast('تعذر قراءة الملف');reader.readAsText(file);
 }
-render();
+loadAll().then(render);
 if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
 </script></body></html>
